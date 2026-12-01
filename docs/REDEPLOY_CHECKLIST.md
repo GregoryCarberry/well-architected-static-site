@@ -14,7 +14,7 @@ Use this to rebuild the project with **remote state (S3 + DynamoDB)**, an option
 
 2. **Repo secrets**
    - `AWS_REGION = eu-west-1`
-   - `AWS_ROLE_ARN = arn:aws:iam::412717960006:role/wa-static-site-gh-deploy`
+   - `AWS_ROLE_ARN` must identify the separately authorised infrastructure provisioning role used by the `infra` workflow. Its actual identity has not been independently verified here; do not substitute the content-deployment role.
 
 3. **terraform.auto.tfvars present**
    ```hcl

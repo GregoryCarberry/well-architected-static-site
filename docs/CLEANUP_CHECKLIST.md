@@ -27,32 +27,16 @@ The site bucket is versioned. The regional logs bucket and dedicated WAF logs bu
 1. Use Terraform outputs to identify the site, regional logs and dedicated WAF logs buckets.
 2. Inspect each target in the intended account and empty only the approved objects and versions.
 
-### Option B — CLI (WSL/bash)
+### Option B — Identify targets from Terraform, then use the console
 ```bash
 SITE=$(terraform output -raw bucket_name)
 SITE_LOGS=$(terraform output -raw logging_bucket_name)
 WAF_LOGS=$(terraform output -raw waf_logs_bucket_name)
 
 printf 'Review these deletion targets in the current AWS account:\n- %s\n- %s\n- %s\n' "$SITE" "$SITE_LOGS" "$WAF_LOGS"
-read -r -p 'Type DELETE-BUCKET-CONTENTS to continue: ' confirmation
-[ "$confirmation" = DELETE-BUCKET-CONTENTS ] || exit 1
-
-# helper to purge all versions + delete markers
-purge() {
-  B="$1"
-  while :; do
-    V=$(aws s3api list-object-versions --bucket "$B" --query 'Versions[][Key,VersionId]' --output text)
-    M=$(aws s3api list-object-versions --bucket "$B" --query 'DeleteMarkers[][Key,VersionId]' --output text)
-    [ -z "$V$M" ] && break
-    awk 'NF{print}' <<< "$V" | while read -r k v; do aws s3api delete-object --bucket "$B" --key "$k" --version-id "$v" >/dev/null; done
-    awk 'NF{print}' <<< "$M" | while read -r k v; do aws s3api delete-object --bucket "$B" --key "$k" --version-id "$v" >/dev/null 2>&1; done
-  done
-}
-
-purge "$SITE"
-purge "$SITE_LOGS"
-purge "$WAF_LOGS"
 ```
+
+After reviewing the account, targets, object/version scope and data-loss implications, empty the approved buckets through the AWS console. This avoids publishing an untested destructive CLI purge script.
 
 ---
 
