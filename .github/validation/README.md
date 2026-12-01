@@ -48,7 +48,10 @@ versioning, lifecycle, and WAF-rule compatibility decisions.
 ## Reproduction and limitations
 
 Run Terraform and TFLint from `terraform/`; pass an absolute repository-root
-`.tflint.hcl` path to both `tflint --init` and `tflint --recursive`.
+`.tflint.hcl` path to both `tflint --init` and `tflint --recursive`. The CI
+initialization step supplies the built-in GitHub Actions `GITHUB_TOKEN` only to
+`tflint --init`, so GitHub release metadata requests are authenticated without
+introducing a personal access token.
 Run actionlint with `-shellcheck= -pyflakes=` on the three workflows: this gate
 validates Actions syntax/expressions, not optional unpinned shell/Python linters.
 Use a dedicated Python 3.12.3 virtual environment and install with

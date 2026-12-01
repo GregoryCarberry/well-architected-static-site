@@ -54,6 +54,7 @@ jobs:
         working-directory: terraform
         env:
           TFLINT_PLUGIN_DIR: ${{ runner.temp }}/tflint-plugins
+          GITHUB_TOKEN: ${{ github.token }}
         run: tflint --init --config="$GITHUB_WORKSPACE/.tflint.hcl"
       - name: Lint all modules
         working-directory: terraform
