@@ -3,25 +3,37 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Page not found — gjcarberry.uk</title>
+  <title>Page not found — AWS Architecture Lab</title>
+  <meta name="description" content="The requested page could not be found in the AWS Architecture Lab." />
   <link rel="stylesheet" href="/assets/style.css" />
+  <script src="/assets/app.js" defer></script>
 </head>
 <body>
-  <div class="container">
-    <header class="header"><div class="brand"><div class="brand-logo"></div><div><h1>Not found</h1><p>Sorry, that page doesn’t exist.</p></div></div></header>
-    <section class="section">
-      <div class="grid">
-        <article class="card">
-          <h3>Try the homepage</h3>
-          <p>Head back to the root and explore the project details.</p>
-          <div class="actions">
-            <a class="button primary" href="/">Go home</a>
-          </div>
-        </article>
-      </div>
-    </section>
-    <footer class="footer">© <span id="y"></span> Gregory John Carberry · gjcarberry.uk</footer>
+  <div class="page-shell">
+    <header class="site-header">
+      <nav class="navigation" aria-label="Primary navigation">
+        <a class="brand" href="/">AWS Architecture Lab</a>
+        <div class="nav-links">
+          <a href="/">Home</a>
+          <a href="https://github.com/GregoryCarberry/well-architected-static-site" target="_blank" rel="noopener">Source <span aria-hidden="true">↗</span></a>
+        </div>
+      </nav>
+    </header>
+    <main>
+      <section class="hero" aria-labelledby="not-found-title">
+        <p class="eyebrow">404 / NOT FOUND</p>
+        <h1 id="not-found-title">That route is outside the diagram.</h1>
+        <p class="hero-copy">The requested page could not be found. Return to the architecture lab and continue exploring the declared design.</p>
+        <div class="actions">
+          <a class="button button-primary" href="/">Return home</a>
+          <a class="button button-secondary" href="https://github.com/GregoryCarberry/well-architected-static-site/tree/main/docs" target="_blank" rel="noopener">Read the docs</a>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <p class="footer-brand">AWS Architecture Lab</p>
+      <p>© <span id="y"></span> Gregory John Carberry</p>
+    </footer>
   </div>
-  <script src="/assets/app.js" defer></script>
 </body>
 </html>

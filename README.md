@@ -1,131 +1,87 @@
-# ☁️ Well-Architected Static Site (AWS + Terraform)
+# AWS Architecture Lab
 
-A production-aligned AWS static hosting stack designed and implemented
-end-to-end using Terraform and GitHub Actions (OIDC).
+An AWS static-site architecture demonstration built with Terraform and GitHub Actions. It focuses on practical security controls, reproducible validation, explicit deployment consent and cost-conscious design decisions.
 
-This project was built to demonstrate practical cloud engineering
-capability --- secure architecture, Infrastructure as Code, CI/CD
-automation, regional AWS constraints, and cost governance --- aligned to
-the AWS Well-Architected Framework.
+This repository is a portfolio project. Local configuration and documentation checks are reproducible; hosted GitHub Actions runs and live AWS behaviour are not assumed to be verified by the repository alone.
 
-> **Primary Region:** eu-west-2 (London)\
-> **Global/US-East Constraint:** us-east-1 (ACM, CloudFront, WAF)
+## Architecture
 
-------------------------------------------------------------------------
+- Private Amazon S3 origin in `eu-west-2`, protected with S3 Block Public Access, ownership controls, encryption and CloudFront Origin Access Control.
+- CloudFront global delivery with compression, HTTPS redirection, a WAFv2 web ACL and an ACM certificate in `us-east-1` when the custom-domain path is enabled.
+- Route 53 DNS and DNS validation for the custom certificate.
+- AWS WAF managed rules, including Known Bad Inputs for Log4j-related protection, with WAF logs delivered through Kinesis Data Firehose to S3.
+- GitHub Actions federation through OIDC and a deployment role scoped to the site bucket, CloudFront distribution and required read-only state outputs.
 
-## 🎯 Project Objective
+See [the architecture diagram](docs/architecture_diagram_static_site.md) and [the security decisions register](docs/SECURITY_ARCHITECTURE_DECISIONS.md).
 
-Design, deploy, and operate a secure, reproducible static website
-architecture using AWS best practices --- deployable via a single
-`terraform apply` and suitable for real-world production environments.
+## Security and architecture boundaries
 
-This was intentionally built with production discipline, not just
-functionality.
+- Custom-domain CloudFront distributions use `TLSv1.2_2021`. The default CloudFront certificate path has an AWS-selected TLS policy and is not described as universal TLS 1.2 enforcement.
+- The checked-in Terraform defines HSTS, frame, content-type, referrer and permissions headers. It does not currently define a Content-Security-Policy directive; CSP compatibility was tested separately with a restrictive local header.
+- CloudFront standard logging v2 is deferred. Existing S3 access logging and WAF Firehose logging resources are retained, but the portfolio does not claim verified CloudFront access-log delivery.
+- The active AWS Budget is configured in USD. Legacy budget inputs remain documented interfaces and are not wired to the active resource.
+- Replication, log-bucket versioning and event notifications remain intentionally limited for this single-region demonstration. The rationale and Checkov dispositions are recorded in the security decisions register.
 
-------------------------------------------------------------------------
+## Validation and CI
 
-## 🏗 Architecture Summary
+The normal validation policy is fail-closed: new findings are fatal and are not hidden with soft-fail behaviour.
 
-**Core Services Used:**
+- Terraform 1.11.1: recursive `fmt`, backendless readonly-lockfile `init` and `validate`.
+- TFLint 0.66.0 with AWS ruleset 0.35.0: recursive module linting with the repository configuration.
+- actionlint 1.7.12: all three workflows, using pinned release artifacts.
+- Checkov 3.4.12: hash-locked Python dependencies, no external metadata downloads and resource-local documented exceptions only.
+- The normal local policy checks pass with the accepted declaration/resource exceptions.
+- The strict suppression-free Checkov scan records 19 reviewed findings. They are documented architectural trade-offs, not an indication that the general policy gate is disabled.
 
--   **Amazon S3 (private, eu-west-2)** -- secure static origin with
-    logging\
--   **Amazon CloudFront (OAC enabled)** -- global CDN + TLS termination\
--   **AWS WAFv2 (CLOUDFRONT scope)** -- managed threat protection\
--   **AWS Certificate Manager (us-east-1)** -- DNS-validated
-    certificate\
--   **Amazon Route 53** -- DNS + ACM validation records\
--   **Terraform (modular IaC)** -- full environment provisioning\
--   **GitHub Actions (OIDC)** -- short-lived credential CI/CD pipeline
+The reproducible commands and known validation limitations are in [.github/validation/README.md](.github/validation/README.md).
 
-------------------------------------------------------------------------
+## Workflow and deployment safeguards
 
-## 🔐 Security & Engineering Decisions
+- Terraform CI validates configuration and does not deploy AWS resources.
+- Infrastructure runs require manual dispatch from `main`, `confirm_plan: true` before AWS authentication/remote-state access, and a separate `auto_apply: true` opt-in for apply.
+- Site deployment requires manual dispatch from `main` and `confirm_deploy: true`. A merge or push to `main` cannot automatically deploy the site.
+- No local or documented result should be read as proof of a successful hosted workflow run or current live AWS deployment.
 
--   S3 bucket fully private (Block Public Access enforced)
--   Origin Access Control (OAC) instead of legacy OAI
--   TLS 1.2+ enforced via CloudFront
--   Modern security headers (CSP, HSTS, Referrer-Policy, etc.)
--   AWS WAF managed rule groups enabled
--   IAM least-privilege role for GitHub OIDC deployment
--   Server-side encryption on all buckets
+## Local website preview
 
-This reflects a security-first mindset rather than default
-configurations.
+The refreshed showcase is a static site with no build step or external runtime dependencies:
 
-------------------------------------------------------------------------
+```bash
+python3 -m http.server 8770 --directory site
+```
 
-## ⚙ Infrastructure & Operational Design
+Open <http://127.0.0.1:8770/>. The custom 404 template is available at `/404.html`.
 
--   Modular Terraform structure (s3, cloudfront, waf, acm, budgets)
--   Split-region provider configuration (eu-west-2 + us-east-1)
--   Randomised S3 suffixing to avoid global name conflicts
--   Remote state & locking ready
--   Deterministic, repeatable deployments
--   Makefile-driven lifecycle management
+The owner completed and accepted the eight manual website checks covering the approved desktop/mobile composition, responsive layout, navigation and links, asset loading, 404 recovery, keyboard/focus behaviour, accessibility/reflow, and reduced-motion/CSP compatibility. Automated axe-core testing remains deferred. The browser evidence was captured locally; hosted headers, live AWS delivery and deployed CSP enforcement remain unverified.
 
-------------------------------------------------------------------------
+## Cost-conscious design
 
-## 🚀 CI/CD Implementation
+- CloudFront uses `PriceClass_100`.
+- AWS Budgets provide monthly USD alerts.
+- S3 lifecycle rules retain logs for the documented periods and abort incomplete multipart uploads.
+- Firehose uses AWS-owned server-side encryption rather than introducing a customer-managed KMS key and its administration/cost.
+- No additional paid observability or recovery service is required by the demonstration architecture.
 
--   GitHub OIDC → AWS assume-role (no long-lived credentials)
--   Automated S3 sync on push
--   Automated CloudFront cache invalidation
--   Validation-ready pipeline (fmt, validate, TFLint, Checkov)
+## Repository structure
 
-Demonstrates modern cloud deployment practices.
+```text
+site/                   Static website and 404 page
+terraform/              Modular AWS infrastructure
+.github/workflows/      Validation, guarded infrastructure and deployment workflows
+docs/                   Architecture, security and operational documentation
+Makefile                Local lifecycle helpers
+```
 
-------------------------------------------------------------------------
+## Useful documentation
 
-## 💰 Cost & Governance Controls
+- [Security and architecture decisions](docs/SECURITY_ARCHITECTURE_DECISIONS.md)
+- [Validation toolchain and reproduction](.github/validation/README.md)
+- [Architecture diagram](docs/architecture_diagram_static_site.md)
+- [Redeployment checklist](docs/REDEPLOY_CHECKLIST.md)
+- [Cleanup checklist](docs/CLEANUP_CHECKLIST.md)
 
--   AWS Budgets with email alerts
--   Lifecycle rules for logs and object versions
--   Serverless architecture (no compute layer)
--   PriceClass_100 for balanced performance vs cost
+## Author
 
-------------------------------------------------------------------------
+Gregory John Carberry — [GitHub](https://github.com/GregoryCarberry)
 
-## 📊 Well-Architected Pillar Mapping
-
-  Pillar                   Implementation Highlights
-  ------------------------ ---------------------------------------------
-  Security                 OAC, WAFv2, TLS enforcement, strict headers
-  Reliability              IaC, versioning, DNS validation
-  Performance              Edge caching, compression
-  Cost Optimisation        Budgets, lifecycle rules
-  Operational Excellence   CI/CD, modular design, runbooks
-
-------------------------------------------------------------------------
-
-## 🧠 Skills Demonstrated
-
--   AWS architecture design
--   Terraform Infrastructure as Code
--   CloudFront + S3 secure configuration
--   Regional AWS constraint awareness
--   CI/CD using OIDC federation
--   IAM least-privilege implementation
--   Logging, monitoring, and cost governance
-
-------------------------------------------------------------------------
-
-## 📂 Repository Structure
-
-    well-architected-static-site/
-    ├── site/
-    ├── terraform/
-    ├── .github/workflows/
-    ├── docs/
-    ├── Makefile
-    └── README.md
-
-------------------------------------------------------------------------
-
-## 👤 Author
-
-Gregory John Carberry\
-LinkedIn: https://www.linkedin.com/in/gregory-carberry\
-GitHub: https://github.com/GregoryCarberry
-
-Last verified: 2026-02-26
+Last documentation refresh: 2026-12-01

@@ -1,7 +1,7 @@
 ```mermaid
 graph TD
     subgraph GitHub[GitHub Actions CI/CD]
-        A1["Commit / Push to main"] --> A2["Deploy Workflow"]
+        A1["Manual dispatch from main + confirmation"] --> A2["Deploy Workflow"]
         A2 --> A3["AssumeRole via OIDC (short-lived creds)"]
         A3 -->|Sync /site → S3| S3Bucket
         A3 -->|Invalidate cache| CFDistribution
@@ -26,6 +26,7 @@ graph TD
     CFDistribution -->|Protected by| WAF
     CFDistribution -->|TLS cert from| ACM
     ACM -->|Validated via| Route53
+    WAF -->|Firehose logs| S3Bucket
 
     style S3Bucket fill:#f9f9f9,stroke:#ffa500,stroke-width:2px
     style CFDistribution fill:#f9f9f9,stroke:#0088ff,stroke-width:2px

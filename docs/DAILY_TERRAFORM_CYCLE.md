@@ -6,7 +6,7 @@ This one-pager covers the quick daily start/stop routine to avoid costs while ke
 
 ---
 
-## 🕓 Morning — Rebuild & Deploy
+## 🕓 Morning — Review, Rebuild & Deploy
 
 1️⃣ **Ensure backend exists and AWS CLI is authenticated**
 ```bash
@@ -14,29 +14,25 @@ aws sts get-caller-identity
 aws s3 ls | grep tfstate
 ```
 
-2️⃣ **Rebuild all infra**
+2️⃣ **Review and rebuild infrastructure**
 ```bash
 cd ~/well-architected-static-site/terraform
 terraform init -reconfigure
-terraform apply -auto-approve
+terraform plan
+# Apply only after an explicit review and approval.
 ```
 
-3️⃣ **Deploy site via GitHub Actions**
-- Open your repo → **Actions → deploy → Run workflow**  
-  (or commit/push a change under `site/`).
+3️⃣ **Deploy site via GitHub Actions, when required**
+- Open **Actions → deploy → Run workflow** on `main` and set the explicit deployment confirmation.
+- A commit or merge does not automatically deploy the site.
 
-4️⃣ **Confirm site + headers**
+4️⃣ **Confirm site + headers, only if a live deployment exists**
 ```bash
 curl -I https://gjcarberry.uk
 ```
-Look for `200 OK` and headers like:  
-`strict-transport-security`, `content-security-policy`, `x-frame-options`, `permissions-policy`, etc.
+Look for `200 OK` and the headers configured by the CloudFront response-headers policy, such as HSTS, frame, content-type, referrer and permissions headers. CSP is not currently defined in Terraform.
 
-5️⃣ **(Optional) Check CloudFront logs**
-```bash
-LOGS=$(terraform output -raw bucket_name | sed 's/-site-/-logs-/')
-aws s3 ls "s3://$LOGS/cloudfront/" --recursive
-```
+CloudFront standard logging v2 is deferred; do not treat the existing logs bucket as proof that CloudFront access logs are being delivered.
 
 ---
 
@@ -64,7 +60,7 @@ aws s3 ls | grep wa-static-site
 ## 🧠 Notes
 
 - `terraform.auto.tfvars` defines your domain and repo vars, so no need for flags.  
-- Remote state ensures a fast, safe rebuild every day.  
-- CSP currently allows inline styles; tighten once CSS is externalized.
+- Remote state access is available to the guarded infrastructure workflow after explicit confirmation.
+- Local validation is not live AWS verification.
 
-**Last verified:** 2025-10-19
+**Last documentation refresh:** 2026-12-01

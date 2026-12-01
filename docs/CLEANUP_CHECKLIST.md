@@ -19,13 +19,13 @@ Your **Terraform state** now lives in an S3 backend with DynamoDB locking; keep 
 
 ---
 
-## 1) Empty versioned S3 buckets (site + logs)
+## 1) Empty S3 buckets (site + logs)
 
-Both buckets are versioned; **all versions and delete markers** must be removed.
+The site bucket is versioned. Remove all site-bucket versions and delete markers before destroying it. Do not assume that log buckets are versioned; follow the current Terraform configuration and inspect the target before purging.
 
 ### Option A — Console (quickest)
-1. S3 → Buckets → `wa-static-site-site-<account_id>` → **Empty bucket**.
-2. S3 → Buckets → `wa-static-site-logs-<account_id>` → **Empty bucket**.
+1. S3 → Buckets → `wa-static-site-site-<account_id>` → **Empty bucket**, including versions.
+2. Inspect the logs buckets and empty only the objects and versions that actually exist.
 
 ### Option B — CLI (WSL/bash)
 ```bash
@@ -101,8 +101,9 @@ Only unrelated resources should appear.
 
 ## 5) Notes
 
-- Security headers are managed by a CloudFront **Response Headers Policy**.  
-- CSP is temporarily relaxed to allow inline styles; when you move to external CSS we’ll tighten it again.
+- Security headers are managed by a CloudFront **Response Headers Policy**.
+- CSP is not currently defined in Terraform. The site is compatible with a restrictive local CSP, but deployed CSP enforcement requires a separate infrastructure change.
+- CloudFront standard logging v2 is deferred; existing S3 and WAF logging resources should not be described as universal CloudFront access logging.
 - GitHub Actions secrets (`AWS_ROLE_ARN`, `AWS_REGION`) can remain as-is.
 
-**Last verified:** 2025-10-19
+**Last documentation refresh:** 2026-12-01
