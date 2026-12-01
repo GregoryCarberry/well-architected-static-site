@@ -5,55 +5,88 @@ on:
   push:
     branches: [ main ]
 
+permissions:
+  contents: read
+
+# Independent jobs report all findings; none is allowed to fail silently.
 jobs:
+  workflow-checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Install actionlint 1.7.12
+        run: bash .github/validation/install-tools.sh actionlint
+      - name: Validate workflows
+        # Optional shell/Python linters are excluded from this pinned actionlint gate.
+        run: actionlint -shellcheck= -pyflakes= .github/workflows/ci.yml .github/workflows/infra.yml .github/workflows/deploy.yml
+
   tf-checks:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: terraform
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Terraform
-        uses: hashicorp/setup-terraform@v3
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
-          terraform_version: 1.9.5
-
-      # Formatting check (no backend needed)
-      - name: terraform fmt (check)
-        run: terraform fmt -check -diff
-
-      # Validate syntax/providers without touching your remote state
-      - name: terraform init (no backend)
-        run: terraform init -backend=false
-
-      - name: terraform validate
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: 1.11.1
+          terraform_wrapper: false
+      - name: Recursive formatting check
+        run: terraform fmt -check -diff -recursive
+      - name: Initialize without backend or provider upgrades
+        run: terraform init -backend=false -input=false -lockfile=readonly
+      - name: Validate Terraform
         run: terraform validate
 
-      - name: Install TFLint
-        run: |
-          curl -s https://raw.githubusercontent.com/terraform-linters/tflint/master/install_linux.sh | bash
-          echo "$HOME/.local/bin" >> $GITHUB_PATH
-
-      - name: TFLint init
-        run: tflint --init
-
-      - name: TFLint run
-        run: tflint
-
-      - name: Install Checkov
-        run: |
-          python3 -m pip install --upgrade pip
-          pip install checkov
-
-      - name: Checkov (Terraform scan)
+  tflint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Install TFLint 0.66.0
+        run: bash .github/validation/install-tools.sh tflint
+      - name: Initialize pinned AWS ruleset
         working-directory: terraform
-        run: |
-          # Option 1: never fail the build
-          # checkov -d . --framework terraform --soft-fail --config-file ../terraform/.checkov.yml
+        env:
+          TFLINT_PLUGIN_DIR: ${{ runner.temp }}/tflint-plugins
+        run: tflint --init --config="$GITHUB_WORKSPACE/.tflint.hcl"
+      - name: Lint all modules
+        working-directory: terraform
+        env:
+          TFLINT_PLUGIN_DIR: ${{ runner.temp }}/tflint-plugins
+        run: tflint --recursive --config="$GITHUB_WORKSPACE/.tflint.hcl"
 
-          # Option 2: only fail on HIGH (uncomment this, remove the line above)
-          checkov -d . --framework terraform --hard-fail-on HIGH --soft-fail-on MEDIUM,LOW --config-file ../terraform/.checkov.yml
+  checkov:
+    runs-on: ubuntu-24.04
+    env:
+      PIP_CONFIG_FILE: /dev/null
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12.3'
+          architecture: x64
+      - name: Install hash-locked Checkov 3.4.12
+        run: |
+          python -m venv "$RUNNER_TEMP/checkov-venv"
+          "$RUNNER_TEMP/checkov-venv/bin/python" -m pip install \
+            --index-url https://pypi.org/simple --only-binary=:all: --require-hashes \
+            -r .github/validation/checkov-requirements.lock
+          "$RUNNER_TEMP/checkov-venv/bin/python" -m pip check
+      - name: Scan Terraform with existing exemptions
+        working-directory: terraform
+        # Every non-exempt failure is fatal, including unclassified findings.
+        # No external severity metadata or integration credentials are required.
+        run: |
+          "$RUNNER_TEMP/checkov-venv/bin/checkov" -d . --framework terraform \
+            --config-file "$GITHUB_WORKSPACE/terraform/.checkov.yml" \
+            --skip-download --download-external-modules false
 

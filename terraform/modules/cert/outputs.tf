@@ -1,3 +1,3 @@
 output "acm_certificate_arn" {
-  value = aws_acm_certificate.cf.arn
+  value = aws_acm_certificate_validation.cf.certificate_arn
 }

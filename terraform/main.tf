@@ -23,16 +23,14 @@ module "s3_site" {
   source       = "./modules/s3-site"
   project_name = local.project_name_suffixed
   account_id   = data.aws_caller_identity.current.account_id
-  region       = var.region
   tags         = local.common_tags
 }
 
 # --- WAF (CloudFront scope => us-east-1 API)
 module "waf" {
-  source          = "./modules/waf"
-  logs_bucket_arn = module.s3_site.logs_bucket_arn
-  logs_prefix     = "waf/"
-  tags            = local.common_tags
+  source      = "./modules/waf"
+  logs_prefix = "waf/"
+  tags        = local.common_tags
 
   providers = {
     aws.global = aws.us_east_1 # WAF/global API
@@ -92,10 +90,12 @@ module "dns" {
 
 # --- GitHub OIDC + deploy role/policy
 module "ci_github" {
-  source         = "./modules/ci-github"
-  project_name   = var.project_name
-  repo_full_name = var.github_repo
-  tags           = local.common_tags
+  source                      = "./modules/ci-github"
+  project_name                = var.project_name
+  repo_full_name              = "${var.github_owner}/${var.github_repo}"
+  site_bucket_arn             = module.s3_site.site_bucket_arn
+  cloudfront_distribution_arn = module.cloudfront.distribution_arn
+  tags                        = local.common_tags
 }
 
 # --- Monthly cost budget (GBP)

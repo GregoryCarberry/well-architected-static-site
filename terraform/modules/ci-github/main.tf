@@ -2,10 +2,13 @@ terraform {
   required_version = ">= 1.5.0"
   required_providers {
     aws = {
-      source = "hashicorp/aws"
+      source  = "hashicorp/aws"
+      version = ">= 5.0"
     }
   }
 }
+
+data "aws_caller_identity" "current" {}
 
 # -----------------------------------------------------------------------------
 # Inputs expected by this module (declared in variables.tf):
@@ -32,7 +35,7 @@ resource "aws_iam_openid_connect_provider" "github" {
 
 # -----------------------------------------------------------------------------
 # Trust policy for GitHub Actions via OIDC
-#  - Locks to your repo's main branch
+#  - Locks to the intended repository's main branch
 #  - 'aud' must be sts.amazonaws.com
 # -----------------------------------------------------------------------------
 data "aws_iam_policy_document" "gh_oidc_trust" {
@@ -52,17 +55,10 @@ data "aws_iam_policy_document" "gh_oidc_trust" {
       values   = ["sts.amazonaws.com"]
     }
 
-    # Allow main branch, tags, PRs, and workflow_dispatch/environment runs
     condition {
-      test     = "StringLike"
+      test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values = [
-        "repo:GregoryCarberry/well-architected-static-site:ref:refs/heads/main",
-        "repo:GregoryCarberry/well-architected-static-site:ref:refs/heads/*",
-        "repo:GregoryCarberry/well-architected-static-site:ref:refs/tags/*",
-        "repo:GregoryCarberry/well-architected-static-site:pull_request",
-        "repo:GregoryCarberry/well-architected-static-site:environment:*"
-      ]
+      values   = ["repo:${var.repo_full_name}:ref:refs/heads/main"]
     }
   }
 }
@@ -78,26 +74,21 @@ resource "aws_iam_role" "gh_actions_deploy" {
 }
 
 # -----------------------------------------------------------------------------
-# Minimal deploy policy:
-#  - Upload/delete content to S3 (site bucket)
-#  - List buckets/objects to drive syncs
-#  - Create CloudFront invalidations after deploy
-#
-# NOTE: For strict least-privilege, pass your bucket ARN and distribution ID
-# into this module and scope 'resources' accordingly. Using '*' for simplicity.
+# Content deployment and read-only access to the existing Terraform state.
 # -----------------------------------------------------------------------------
 data "aws_iam_policy_document" "gh_deploy_policy" {
   statement {
-    sid    = "S3Deploy"
-    effect = "Allow"
-    actions = [
-      "s3:PutObject",
-      "s3:DeleteObject",
-      "s3:PutObjectAcl",
-      "s3:GetObject",
-      "s3:ListBucket"
-    ]
-    resources = ["*"]
+    sid       = "ListSiteObjects"
+    effect    = "Allow"
+    actions   = ["s3:ListBucket"]
+    resources = [var.site_bucket_arn]
+  }
+
+  statement {
+    sid       = "SyncSiteObjects"
+    effect    = "Allow"
+    actions   = ["s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"]
+    resources = ["${var.site_bucket_arn}/*"]
   }
 
   statement {
@@ -106,7 +97,33 @@ data "aws_iam_policy_document" "gh_deploy_policy" {
     actions = [
       "cloudfront:CreateInvalidation"
     ]
-    resources = ["*"]
+    resources = [var.cloudfront_distribution_arn]
+  }
+
+  statement {
+    sid       = "ListStateWorkspaces"
+    effect    = "Allow"
+    actions   = ["s3:ListBucket"]
+    resources = ["arn:aws:s3:::wa-static-site-tfstate-412717960006"]
+    condition {
+      test     = "StringLike"
+      variable = "s3:prefix"
+      values   = ["env:/", "env:/*"]
+    }
+  }
+
+  statement {
+    sid       = "ReadStateOutputs"
+    effect    = "Allow"
+    actions   = ["s3:GetObject"]
+    resources = ["arn:aws:s3:::wa-static-site-tfstate-412717960006/well-architected-static-site/terraform.tfstate"]
+  }
+
+  statement {
+    sid       = "ReadStateChecksum"
+    effect    = "Allow"
+    actions   = ["dynamodb:GetItem"]
+    resources = ["arn:aws:dynamodb:eu-west-1:${data.aws_caller_identity.current.account_id}:table/wa-static-site-tf-locks"]
   }
 }
 

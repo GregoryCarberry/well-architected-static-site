@@ -1,30 +1,43 @@
 name: infra
 on:
   workflow_dispatch:
+    inputs:
+      confirm_plan:
+        description: "Authorise AWS authentication, remote state access and Terraform plan"
+        required: true
+        default: false
+        type: boolean
+      auto_apply:
+        description: "Authorise Terraform apply after the plan completes"
+        required: true
+        default: false
+        type: boolean
 
 jobs:
   terraform:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirm_plan == true }}
     runs-on: ubuntu-latest
     permissions:
       id-token: write
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
 
       - name: Configure AWS
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ${{ secrets.AWS_REGION }}
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
         with:
-          terraform_version: 1.7.5
+          terraform_version: 1.11.1
+          terraform_wrapper: false
 
       - name: Terraform Init
         working-directory: terraform
-        run: terraform init -input=false
+        run: terraform init -input=false -lockfile=readonly
 
       - name: Terraform Validate
         working-directory: terraform
@@ -35,6 +48,6 @@ jobs:
         run: terraform plan -input=false -out=tfplan
 
       - name: Terraform Apply
-        if: github.event.inputs.auto_apply == 'true' || true
+        if: ${{ inputs.auto_apply == true }}
         working-directory: terraform
         run: terraform apply -input=false -auto-approve tfplan

@@ -17,9 +17,3 @@ provider "aws" {
   alias  = "us_east_1"
   region = "us-east-1"
 }
-
-# Keep if you actively use eu-west-2 specifically elsewhere
-provider "aws" {
-  alias  = "eu_west_2"
-  region = "eu-west-2"
-}

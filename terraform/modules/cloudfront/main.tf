@@ -122,6 +122,11 @@ locals {
 }
 
 resource "aws_cloudfront_distribution" "this" {
+  #checkov:skip=CKV_AWS_86:CloudFront standard logging v2 is deferred pending a compatible delivery design.
+  #checkov:skip=CKV_AWS_174:Custom-domain distributions use TLSv1.2_2021; the default CloudFront certificate path cannot select this policy.
+  #checkov:skip=CKV_AWS_374:Geo restriction is intentionally disabled for this portfolio demonstration.
+  #checkov:skip=CKV_AWS_310:Single-origin operation is intentional for this cost-conscious static site.
+  #checkov:skip=CKV2_AWS_47:Known Bad Inputs is enabled; Checkov 3.4.12 additionally requires the differently named AnonymousIpList group.
   provider            = aws.global
   enabled             = true
   is_ipv6_enabled     = true
@@ -173,15 +178,6 @@ resource "aws_cloudfront_distribution" "this" {
     ssl_support_method             = var.enable_custom_domain ? "sni-only" : null
     minimum_protocol_version       = "TLSv1.2_2021"
   }
-
-  #   dynamic "logging_config" {
-  #     for_each = var.enable_access_logging && var.logs_bucket_name != "" ? [1] : []
-  #     content {
-  #       bucket          = "${var.logs_bucket_name}.s3.amazonaws.com"
-  #       include_cookies = false
-  #       prefix          = var.logs_prefix
-  #     }
-  #   }
 
   tags = var.tags
 }
