@@ -14,7 +14,7 @@ TFLint and Checkov. Lint/security findings intentionally fail their jobs; no
   release checksums. CI uses the upstream TFLint binary, not the local Snap build.
   TFLint initializes its explicitly configured plugin in runner-local storage.
 - Checkov **3.4.12**, Python **3.12.3**, Ubuntu **24.04 x64**. The 96-package lock
-  is copied byte-for-byte from the verified Stage 1B.1C.2 baseline. Each wheel's
+  is copied byte-for-byte from the accepted validation baseline. Each wheel's
   SHA256 was checked against official PyPI release metadata. Installation requires
   hashes and binary wheels, preventing silent platform or dependency substitutions.
 - Action pins were independently checked against GitHub Git-ref API responses and

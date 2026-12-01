@@ -20,7 +20,7 @@ CloudFront standard logging remains deferred. The existing logs bucket uses `Buc
 
 ## S3 retention and recovery
 
-Log lifecycle retention remains 90 days for CloudFront logs and 30 days for WAF logs. Separate unfiltered lifecycle rules abort incomplete multipart uploads after seven days without changing object retention. Replication, bucket versioning for log sinks, and event notifications remain disabled as cost-conscious choices for this single-region demonstration; the affected-resource comments document those exceptions.
+The regional logs bucket retains objects under `cloudfront/` for 90 days and has a separate `waf/` lifecycle rule of 30 days. WAF Firehose writes to the dedicated `us-east-1` WAF logs bucket, whose lifecycle retains WAF logs for 90 days. All lifecycle configurations abort incomplete multipart uploads after seven days without changing object retention. Replication, bucket versioning for log sinks, and event notifications remain disabled as cost-conscious choices for this single-region demonstration; the affected-resource comments document those exceptions.
 
 ## Firehose encryption
 

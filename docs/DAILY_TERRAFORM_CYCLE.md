@@ -1,6 +1,6 @@
 # 🔄 Daily Terraform Cycle — Destroy / Apply
 
-For Gregory John Carberry’s **Well-Architected Static Site** project.
+This guide covers the daily start/stop routine for the **Well-Architected Static Site** project.
 
 This one-pager covers the quick daily start/stop routine to avoid costs while keeping remote state safe.
 
@@ -44,7 +44,9 @@ Quickest via AWS Console → Buckets → select → *Empty bucket*.
 2️⃣ **Destroy all runtime infra**
 ```bash
 cd ~/well-architected-static-site/terraform
-terraform destroy -auto-approve
+terraform plan -destroy
+# Review the account, resource targets and data-loss implications.
+# Run terraform destroy interactively only after explicit confirmation.
 ```
 
 3️⃣ **Verify cleanup**
@@ -53,7 +55,7 @@ aws cloudfront list-distributions --query "DistributionList.Items[*].Id"
 aws s3 ls | grep wa-static-site
 ```
 
-> The S3 backend bucket (`wa-static-site-tfstate-412717960006`) and DynamoDB table (`wa-static-site-tf-locks`) stay untouched—they’re free and preserve state.
+> The configured S3 backend bucket and lock table stay untouched during normal runtime cleanup and preserve remote state. Confirm the account, exact resources and applicable AWS storage, request and database charges before retaining or removing them.
 
 ---
 

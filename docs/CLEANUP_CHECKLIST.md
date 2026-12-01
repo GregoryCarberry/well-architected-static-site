@@ -19,34 +19,24 @@ Your **Terraform state** now lives in an S3 backend with DynamoDB locking; keep 
 
 ---
 
-## 1) Empty S3 buckets (site + logs)
+## 1) Identify and review S3 deletion targets
 
-The site bucket is versioned. Remove all site-bucket versions and delete markers before destroying it. Do not assume that log buckets are versioned; follow the current Terraform configuration and inspect the target before purging.
+The site bucket is versioned. The regional logs bucket and dedicated WAF logs bucket are separate targets. Confirm the AWS account, exact bucket names, object/version scope and data-loss implications before deleting anything.
 
 ### Option A — Console (quickest)
-1. S3 → Buckets → `wa-static-site-site-<account_id>` → **Empty bucket**, including versions.
-2. Inspect the logs buckets and empty only the objects and versions that actually exist.
+1. Use Terraform outputs to identify the site, regional logs and dedicated WAF logs buckets.
+2. Inspect each target in the intended account and empty only the approved objects and versions.
 
-### Option B — CLI (WSL/bash)
+### Option B — Identify targets from Terraform, then use the console
 ```bash
 SITE=$(terraform output -raw bucket_name)
-LOGS="${SITE/-site-/-logs-}"
+SITE_LOGS=$(terraform output -raw logging_bucket_name)
+WAF_LOGS=$(terraform output -raw waf_logs_bucket_name)
 
-# helper to purge all versions + delete markers
-purge() {
-  B="$1"
-  while :; do
-    V=$(aws s3api list-object-versions --bucket "$B" --query 'Versions[][Key,VersionId]' --output text)
-    M=$(aws s3api list-object-versions --bucket "$B" --query 'DeleteMarkers[][Key,VersionId]' --output text)
-    [ -z "$V$M" ] && break
-    awk 'NF{print}' <<< "$V" | while read -r k v; do aws s3api delete-object --bucket "$B" --key "$k" --version-id "$v" >/dev/null; done
-    awk 'NF{print}' <<< "$M" | while read -r k v; do aws s3api delete-object --bucket "$B" --key "$k" --version-id "$v" >/dev/null 2>&1; done
-  done
-}
-
-purge "$SITE"
-purge "$LOGS"
+printf 'Review these deletion targets in the current AWS account:\n- %s\n- %s\n- %s\n' "$SITE" "$SITE_LOGS" "$WAF_LOGS"
 ```
+
+After reviewing the account, targets, object/version scope and data-loss implications, empty the approved buckets through the AWS console. This avoids publishing an untested destructive CLI purge script.
 
 ---
 
@@ -54,7 +44,10 @@ purge "$LOGS"
 
 From `terraform/`:
 ```bash
-terraform destroy -auto-approve
+terraform plan -destroy
+# Review the account, exact resource targets and data-loss implications.
+# Run terraform destroy interactively only after explicit confirmation.
+terraform destroy
 ```
 
 This removes:
@@ -72,7 +65,7 @@ This removes:
 
 ## 3) Optional: remove the backend (state) too
 
-Only do this if you want a totally clean account and are okay losing the state file:
+Only do this if you want a totally clean account and accept permanent state loss. Confirm the configured backend account, bucket and lock table against `terraform/backend.tf` and the live account before deletion. AWS storage, request and database charges may apply while they are retained.
 
 ```bash
 # S3 state bucket (created manually earlier)

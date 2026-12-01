@@ -8,7 +8,9 @@ graph TD
     end
 
     subgraph AWS[AWS Infrastructure]
-        S3Bucket[(Private S3 Bucket — Encrypted, Versioned)]
+        S3Bucket[(Private S3 Website Origin — Encrypted, Versioned)]
+        SiteLogs[(Regional S3 Access Logs Bucket)]
+        WAFLogs[(Dedicated us-east-1 WAF Logs Bucket)]
         CFDistribution[CloudFront Distribution — HTTPS + Compression]
         WAF[WAFv2 Managed Rules]
         OAC[Origin Access Control]
@@ -26,9 +28,12 @@ graph TD
     CFDistribution -->|Protected by| WAF
     CFDistribution -->|TLS cert from| ACM
     ACM -->|Validated via| Route53
-    WAF -->|Firehose logs| S3Bucket
+    S3Bucket -->|Site access logs| SiteLogs
+    WAF -->|Firehose| WAFLogs
 
     style S3Bucket fill:#f9f9f9,stroke:#ffa500,stroke-width:2px
+    style SiteLogs fill:#f9f9f9,stroke:#ffa500,stroke-width:2px
+    style WAFLogs fill:#f9f9f9,stroke:#ff4444,stroke-width:2px
     style CFDistribution fill:#f9f9f9,stroke:#0088ff,stroke-width:2px
     style WAF fill:#f9f9f9,stroke:#ff4444,stroke-width:2px
     style OAC fill:#f9f9f9,stroke:#888888,stroke-width:2px

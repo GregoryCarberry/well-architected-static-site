@@ -14,7 +14,7 @@ Use this to rebuild the project with **remote state (S3 + DynamoDB)**, an option
 
 2. **Repo secrets**
    - `AWS_REGION = eu-west-1`
-   - `AWS_ROLE_ARN = arn:aws:iam::412717960006:role/wa-static-site-gh-deploy`
+   - `AWS_ROLE_ARN` must identify the separately authorised infrastructure provisioning role used by the `infra` workflow. Its actual identity has not been independently verified here; do not substitute the content-deployment role.
 
 3. **terraform.auto.tfvars present**
    ```hcl
@@ -45,8 +45,10 @@ Terraform will create:
 - CloudFront distribution (OAC) using your **ACM cert** and **aliases** (`gjcarberry.uk`, `www.gjcarberry.uk`)
 - WAF ACL (AWS managed rules)
 - CloudFront **Response Headers Policy** (HSTS, XFO, XCTO, Referrer-Policy, Permissions-Policy)
-- S3 server access logging for the site bucket and WAF Firehose delivery to S3. CloudFront standard logging v2 is not enabled by this checkpoint.
+- S3 server access logging for the site bucket and WAF Firehose delivery to the dedicated WAF logs bucket. CloudFront standard logging v2 is not enabled by the current configuration.
 - IAM deploy role + policy for GitHub OIDC
+
+Infrastructure provisioning and content deployment use separate permission sets. The infrastructure workflow receives its provisioning role through `AWS_ROLE_ARN`; its ARN is intentionally not claimed as independently verified here. The content-deployment role created by the `ci_github` module is limited to read-only state/output access, site-bucket synchronisation/deletion and CloudFront invalidation. Do not substitute one role for the other or broaden the content role.
 
 Outputs to note:
 ```bash
@@ -78,7 +80,7 @@ S3 server access logging and WAF Firehose delivery are configured resources. Clo
 
 ## 5) Daily workflow tips
 
-- **Pause (end of day)**: follow `CLEANUP_CHECKLIST.md` — empty buckets → `terraform destroy`.
+- **Pause (end of day)**: follow `CLEANUP_CHECKLIST.md` — review `terraform plan -destroy`, confirm the account and exact data-loss targets, then run `terraform destroy` interactively.
 - **Resume (next day)**: `terraform init -reconfigure` → review `terraform plan` → apply only after approval → trigger **deploy** manually with its confirmation input.
 
 > The refreshed site uses external CSS and no inline script or style. A restrictive CSP was tested locally for compatibility, but no CSP directive is currently deployed by the checked-in Terraform.
