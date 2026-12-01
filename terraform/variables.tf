@@ -11,6 +11,8 @@ variable "region" {
 }
 
 # Minimal WAF switch (leave true; can be toggled off if needed)
+# Retained interface; WAF is currently always instantiated and this input is not wired.
+# tflint-ignore: terraform_unused_declarations
 variable "enable_waf" {
   type    = bool
   default = true
@@ -26,6 +28,8 @@ variable "github_repo" {
   type        = string
 }
 
+# Retained interface for deployment documentation; the trust policy currently fixes main explicitly.
+# tflint-ignore: terraform_unused_declarations
 variable "github_branch" {
   description = "Branch that can deploy (e.g., main)"
   type        = string
@@ -43,16 +47,20 @@ variable "domain_name" {
   type        = string
 }
 
+# Retained legacy interface; the active budget uses budget_limit instead.
+# tflint-ignore: terraform_unused_declarations
 variable "budget_amount" {
-  description = "Monthly budget limit for this project"
+  description = "Legacy monthly budget input; the active budget uses budget_limit in USD."
   type        = number
-  default     = 3 # £3 or $3 depending on your account currency
+  default     = 3
 }
 
+# Retained legacy interface; the active budget resource is configured in USD.
+# tflint-ignore: terraform_unused_declarations
 variable "budget_currency" {
-  description = "Currency code for the budget (must match your account currency)"
+  description = "Legacy budget currency input; the active budget resource is configured in USD."
   type        = string
-  default     = "USD" # set to "GBP" if your account is billed in GBP
+  default     = "USD"
 }
 
 variable "budget_email" {
@@ -62,7 +70,7 @@ variable "budget_email" {
 }
 
 variable "budget_limit" {
-  description = "Monthly cost budget amount (GBP)."
+  description = "Monthly cost budget amount (USD; the budget resource uses USD)."
   type        = number
   default     = 5
 }

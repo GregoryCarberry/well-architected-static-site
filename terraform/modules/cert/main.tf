@@ -1,7 +1,9 @@
 terraform {
+  required_version = ">= 1.5.0"
   required_providers {
     aws = {
-      source = "hashicorp/aws"
+      source  = "hashicorp/aws"
+      version = ">= 5.0"
     }
   }
 }
@@ -13,6 +15,10 @@ resource "aws_acm_certificate" "cf" {
   subject_alternative_names = var.san_names
   validation_method         = "DNS"
   tags                      = var.tags
+
+  lifecycle {
+    create_before_destroy = true
+  }
 
   options {
     certificate_transparency_logging_preference = "ENABLED"

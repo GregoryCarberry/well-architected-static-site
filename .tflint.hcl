@@ -2,6 +2,10 @@
 #  TFLint configuration for Well-Architected Static Site
 # ===========================================
 
+tflint {
+  required_version = "= 0.66.0"
+}
+
 plugin "aws" {
   enabled = true
   version = "0.35.0"

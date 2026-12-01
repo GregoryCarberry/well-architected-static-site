@@ -1,3 +1,13 @@
+terraform {
+  required_version = ">= 1.5.0"
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = ">= 5.0"
+    }
+  }
+}
+
 # Apex A/AAAA aliases
 resource "aws_route53_record" "root_a" {
   zone_id = var.zone_id

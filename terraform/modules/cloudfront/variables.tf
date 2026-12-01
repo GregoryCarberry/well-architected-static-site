@@ -54,18 +54,24 @@ variable "default_root_object" {
   default     = "index.html"
 }
 
+# Retained interface; it does not currently enable deployed CloudFront logging.
+# tflint-ignore: terraform_unused_declarations
 variable "enable_access_logging" {
   description = "Enable CloudFront access logging."
   type        = bool
   default     = false
 }
 
+# Retained interface; CloudFront standard logging v2 remains deferred.
+# tflint-ignore: terraform_unused_declarations
 variable "logs_bucket_name" {
   description = "S3 bucket name for CloudFront access logs (no ARN)."
   type        = string
   default     = ""
 }
 
+# Retained interface; it does not currently control deployed logging.
+# tflint-ignore: terraform_unused_declarations
 variable "logs_prefix" {
   description = "Prefix for CloudFront access logs."
   type        = string
@@ -76,12 +82,6 @@ variable "enable_www_redirect" {
   description = "Attach a CF Function to redirect www.* hostnames to apex."
   type        = bool
   default     = true
-}
-
-variable "cf_api_region" {
-  description = "Pseudo-region for CloudFront ARNs (always us-east-1 for API)."
-  type        = string
-  default     = "us-east-1"
 }
 
 variable "tags" {

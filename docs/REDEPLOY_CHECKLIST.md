@@ -1,6 +1,6 @@
 # 🚀 AWS Well-Architected Static Site — Redeploy Checklist
 
-Use this to quickly rebuild the project with **remote state (S3 + DynamoDB)**, **custom domain**, **security headers**, and **access logging**.
+Use this to rebuild the project with **remote state (S3 + DynamoDB)**, an optional **custom domain**, configured **security headers**, and the documented WAF/S3 logging paths. CloudFront standard logging v2 remains deferred.
 
 ---
 
@@ -36,17 +36,16 @@ Use this to quickly rebuild the project with **remote state (S3 + DynamoDB)**, *
 From the `terraform/` folder:
 ```bash
 terraform init -reconfigure
-terraform apply -auto-approve
+terraform plan
+# Apply only after reviewing the plan and confirming the intended change.
 ```
 
 Terraform will create:
 - S3 **site** bucket (private, versioned)
 - CloudFront distribution (OAC) using your **ACM cert** and **aliases** (`gjcarberry.uk`, `www.gjcarberry.uk`)
 - WAF ACL (AWS managed rules)
-- CloudFront **Response Headers Policy** (HSTS, CSP, XFO, XCTO, Referrer-Policy, Permissions-Policy)
-- **Access logging**:
-  - CloudFront → `wa-static-site-logs-<acct>/cloudfront/`
-  - S3 server access logs → `…/s3-site/`
+- CloudFront **Response Headers Policy** (HSTS, XFO, XCTO, Referrer-Policy, Permissions-Policy)
+- S3 server access logging for the site bucket and WAF Firehose delivery to S3. CloudFront standard logging v2 is not enabled by this checkpoint.
 - IAM deploy role + policy for GitHub OIDC
 
 Outputs to note:
@@ -59,33 +58,29 @@ terraform output
 
 ## 3) Deploy site content (CI/CD)
 
-Trigger GitHub Actions:
-- GitHub → **Actions → deploy → Run workflow**, or
-- Commit changes under `site/` to auto-trigger.
+Trigger GitHub Actions only after review:
+- GitHub → **Actions → deploy → Run workflow** on `main` with the explicit deployment confirmation.
+- Commits and merges do not auto-trigger AWS deployment.
 
 Verify:
 ```bash
 curl -I https://gjcarberry.uk
 ```
-You should see `200` and headers:
-`strict-transport-security`, `content-security-policy`, `x-frame-options`, `x-content-type-options`, `referrer-policy`, `permissions-policy`.
+You should see `200` and the configured headers such as `strict-transport-security`, `x-frame-options`, `x-content-type-options`, `referrer-policy`, and `permissions-policy`. CSP is not currently defined in Terraform.
 
 ---
 
-## 4) Confirm logging (after a bit of traffic)
+## 4) Confirm the documented logging paths (after a bit of traffic)
 
-```bash
-LOGS=$(terraform output -raw bucket_name | sed 's/-site-/-logs-/')
-aws s3 ls "s3://$LOGS/cloudfront/" --recursive
-```
+S3 server access logging and WAF Firehose delivery are configured resources. CloudFront standard logging v2 remains deferred, so the `cloudfront/` prefix must not be treated as verified CloudFront delivery without a separate live check.
 
 ---
 
 ## 5) Daily workflow tips
 
 - **Pause (end of day)**: follow `CLEANUP_CHECKLIST.md` — empty buckets → `terraform destroy`.
-- **Resume (next day)**: `terraform init -reconfigure` → `terraform apply -auto-approve` → trigger **deploy** workflow.
+- **Resume (next day)**: `terraform init -reconfigure` → review `terraform plan` → apply only after approval → trigger **deploy** manually with its confirmation input.
 
-> When you move styles to an external CSS file, tighten CSP by removing `'unsafe-inline'` from `style-src` in the response-headers policy and whitelisting your asset domains.
+> The refreshed site uses external CSS and no inline script or style. A restrictive CSP was tested locally for compatibility, but no CSP directive is currently deployed by the checked-in Terraform.
 
-**Last verified:** 2025-10-19
+**Last documentation refresh:** 2026-12-01

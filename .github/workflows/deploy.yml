@@ -1,16 +1,17 @@
 name: deploy
 
 on:
-  push:
-    branches: [ "main" ]
-    paths:
-      - "site/**"
-      - "terraform/**"
-      - ".github/workflows/deploy.yml"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      confirm_deploy:
+        description: "Confirm that this manual run may deploy the site to AWS"
+        required: true
+        default: false
+        type: boolean
 
 jobs:
   deploy:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirm_deploy == true }}
     runs-on: ubuntu-latest
 
     # Needed for OIDC + checkout
@@ -24,24 +25,25 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
 
       - name: Configure AWS credentials (OIDC)
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
           role-to-assume: ${{ env.ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
           # audience is optional and defaults to sts.amazonaws.com
 
       - name: Set up Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
         with:
+          terraform_version: 1.11.1
           terraform_wrapper: false
 
       - name: Init Terraform (read outputs only)
         working-directory: terraform
         run: |
-          terraform init -input=false -upgrade
+          terraform init -input=false -lockfile=readonly
 
       - name: Read outputs from remote state
         id: res

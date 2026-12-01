@@ -14,12 +14,12 @@ __pycache__/
 
 # ---- Terraform ----
 terraform/.terraform/
-terraform/.terraform.*
-terraform/.terraform.lock.hcl
+# Keep provider selections tracked; ignore only local lockfile backups.
+terraform/.terraform.lock.hcl.*
 
-# State files (do NOT commit)
-terraform/*.tfstate
-terraform/*.tfstate.*
+# State files and backups at any repository level (do NOT commit)
+*.tfstate
+*.tfstate.*
 
 # Plans & crash files
 terraform/tfplan
