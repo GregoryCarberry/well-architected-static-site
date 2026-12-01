@@ -10,6 +10,7 @@ This repository is a portfolio project. Local configuration and documentation ch
 - CloudFront global delivery with compression, HTTPS redirection, a WAFv2 web ACL and an ACM certificate in `us-east-1` when the custom-domain path is enabled.
 - Route 53 DNS and DNS validation for the custom certificate.
 - AWS WAF managed rules, including Known Bad Inputs for Log4j-related protection, with WAF logs delivered through Kinesis Data Firehose to S3.
+- WAF is currently always instantiated. `enable_waf` is retained as an inactive configuration interface and does not disable the deployed WAF module.
 - GitHub Actions federation through OIDC and a deployment role scoped to the site bucket, CloudFront distribution and required read-only state outputs.
 
 See [the architecture diagram](docs/architecture_diagram_static_site.md) and [the security decisions register](docs/SECURITY_ARCHITECTURE_DECISIONS.md).
@@ -32,6 +33,7 @@ The normal validation policy is fail-closed: new findings are fatal and are not 
 - Checkov 3.4.12: hash-locked Python dependencies, no external metadata downloads and resource-local documented exceptions only.
 - The normal local policy checks pass with the accepted declaration/resource exceptions.
 - The strict suppression-free Checkov scan records 19 reviewed findings. They are documented architectural trade-offs, not an indication that the general policy gate is disabled.
+- Hosted post-merge Terraform CI run [46759623037](https://github.com/GregoryCarberry/well-architected-static-site/actions/runs/46759623037) passed all four jobs.
 
 The reproducible commands and known validation limitations are in [.github/validation/README.md](.github/validation/README.md).
 
@@ -52,7 +54,9 @@ python3 -m http.server 8770 --directory site
 
 Open <http://127.0.0.1:8770/>. The custom 404 template is available at `/404.html`.
 
-The owner completed and accepted the eight manual website checks covering the approved desktop/mobile composition, responsive layout, navigation and links, asset loading, 404 recovery, keyboard/focus behaviour, accessibility/reflow, and reduced-motion/CSP compatibility. Automated axe-core testing remains deferred. The browser evidence was captured locally; hosted headers, live AWS delivery and deployed CSP enforcement remain unverified.
+I completed eight manual website acceptance checks covering desktop design fidelity, responsive layouts at 390px and 320px, absence of horizontal scrolling on mobile, navigation and button functionality, visible keyboard focus, usability at 200% browser zoom, and the custom 404 page.
+
+Automated/static checks separately covered HTML structure, landmarks, heading hierarchy, link targets, colour contrast, external asset loading, whitespace and local HTTP serving. Restrictive CSP compatibility was tested separately with a simulated local response header. Automated axe-core testing remains deferred; hosted headers, live AWS delivery and deployed CSP enforcement remain unverified.
 
 ## Cost-conscious design
 
